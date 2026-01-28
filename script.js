@@ -8,6 +8,8 @@ const locationFilterSearch = document.getElementById("locationFilterSearch");
 const locationFilterDropdown = document.getElementById("locationFilterDropdown");
 const locationSelectedChips = document.getElementById("locationSelectedChips");
 const locationFilterWrapper = document.getElementById("locationFilterWrapper");
+const locationGuidelineFilter = document.getElementById("locationGuidelineFilter");
+const resetLocationFiltersBtn = document.getElementById("resetLocationFiltersBtn");
 const tableBody = document.getElementById("tableBody");
 const workspaceInput = document.getElementById("workspaceRoot");
 const totalCountElement = document.getElementById("totalCount");
@@ -74,6 +76,10 @@ let selectedLocations = [];
 let allGuidelines = [];
 let allLocationsForMultiselect = [];
 
+// By Location tab filter state
+let selectedLocationGuideline = '';
+let allLocationGuidelines = [];
+
 // Compare tab multiselect state
 let selectedCompareStatus = [];
 let selectedCompareGuidelines = [];
@@ -94,6 +100,14 @@ fileInput.addEventListener("change", loadXML);
 initMultiselect('guideline', guidelineFilterSearch, guidelineFilterDropdown, guidelineSelectedChips, guidelineFilterWrapper);
 initMultiselect('location', locationFilterSearch, locationFilterDropdown, locationSelectedChips, locationFilterWrapper);
 
+// Initialize By Location tab dropdown
+if (locationGuidelineFilter) {
+  locationGuidelineFilter.addEventListener('change', (e) => {
+    selectedLocationGuideline = e.target.value;
+    renderLocationSummaryTable();
+  });
+}
+
 // Initialize Compare tab multiselect components
 if (compareStatusFilterSearch && compareStatusFilterDropdown && compareStatusSelectedChips && compareStatusFilterWrapper) {
   initMultiselect('compareStatus', compareStatusFilterSearch, compareStatusFilterDropdown, compareStatusSelectedChips, compareStatusFilterWrapper);
@@ -108,6 +122,9 @@ if (compareFileFilterSearch && compareFileFilterDropdown && compareFileSelectedC
 resetFiltersBtn.addEventListener("click", resetFilters);
 if (resetCompareFiltersBtn) {
   resetCompareFiltersBtn.addEventListener("click", resetCompareFilters);
+}
+if (resetLocationFiltersBtn) {
+  resetLocationFiltersBtn.addEventListener("click", resetLocationFilters);
 }
 reloadBtn.addEventListener("click", reloadFile);
 
@@ -950,6 +967,16 @@ function resetCompareFilters() {
   renderComparisonTable();
 }
 
+function resetLocationFilters() {
+  selectedLocationGuideline = '';
+  
+  // Reset dropdown to "All Guidelines"
+  if (locationGuidelineFilter) locationGuidelineFilter.value = '';
+  
+  // Re-render the location summary table with no filters applied
+  renderLocationSummaryTable();
+}
+
 function switchTab(tabName) {
   // Update tab buttons
   document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1145,10 +1172,45 @@ function updateLocationSortIndicators() {
 }
 
 function renderLocationSummaryTable() {
-  // Calculate statistics for each location from ALL errors (no filters)
+  // Apply guideline filter first
+  const filteredLocationErrors = errors.filter(e => 
+    !selectedLocationGuideline || e.guideline === selectedLocationGuideline
+  );
+  
+  // Update filter options only if they changed
+  const newLocationGuidelines = [...new Set(errors.map(e => e.guideline))].sort(compareGuidelines);
+  const guidelinesChanged = JSON.stringify(newLocationGuidelines) !== JSON.stringify(allLocationGuidelines);
+  
+  if (guidelinesChanged) {
+    allLocationGuidelines = newLocationGuidelines;
+    
+    // Populate dropdown only when options change
+    if (locationGuidelineFilter) {
+      const currentValue = selectedLocationGuideline;
+      const fragment = document.createDocumentFragment();
+      
+      const allOption = document.createElement('option');
+      allOption.value = '';
+      allOption.textContent = 'All Guidelines';
+      fragment.appendChild(allOption);
+      
+      allLocationGuidelines.forEach(guideline => {
+        const option = document.createElement('option');
+        option.value = guideline;
+        option.textContent = guideline;
+        fragment.appendChild(option);
+      });
+      
+      locationGuidelineFilter.innerHTML = '';
+      locationGuidelineFilter.appendChild(fragment);
+      locationGuidelineFilter.value = currentValue;
+    }
+  }
+  
+  // Calculate statistics for each location from filtered errors
   const locationStats = {};
   
-  errors.forEach(e => {
+  filteredLocationErrors.forEach(e => {
     const location = e.file;
     if (!locationStats[location]) {
       locationStats[location] = {
@@ -1212,7 +1274,7 @@ function renderLocationSummaryTable() {
   }
   
   // Update location summary statistics
-  locationTotalCount.textContent = errors.length;
+  locationTotalCount.textContent = filteredLocationErrors.length;
   uniqueLocationsCount.textContent = sortedLocations.length;
   
   // Populate location summary table
@@ -1252,8 +1314,11 @@ function renderLocationSummaryTable() {
 }
 
 function showViolationCombinationsModal(location) {
-  // Get all errors for this location
-  const locationErrors = errors.filter(e => e.file === location);
+  // Get all errors for this location, filtered by guideline
+  const locationErrors = errors.filter(e => 
+    e.file === location && 
+    (!selectedLocationGuideline || e.guideline === selectedLocationGuideline)
+  );
   
   // Group errors by line number
   const errorsByLine = {};

@@ -146,6 +146,24 @@
 </div>
 
 <div id="byLocationTab" class="tab-content">
+<div class="filters-section collapsed">
+  <div class="filters-header" onclick="toggleFilters(this.parentElement)">
+    <h3>Filters</h3>
+    <span class="collapse-icon">▼</span>
+  </div>
+  <div class="filters-content">
+  <div class="filters-row">
+    <div class="filter-item">
+      <label for="locationGuidelineFilter">Guideline</label>
+      <select id="locationGuidelineFilter" class="filter-select">
+        <option value="">All Guidelines</option>
+      </select>
+    </div>
+  </div>
+  <button id="resetLocationFiltersBtn" class="reset-filters-btn">Reset Filters</button>
+  </div>
+</div>
+
 <div id="locationStatsSection">
   <h3>Location Summary Statistics</h3>
   <div class="stats-container">
